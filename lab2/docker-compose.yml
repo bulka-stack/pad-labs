@@ -1,0 +1,210 @@
+# EventHub — микросервисное приложение (лабораторная №2).
+#   docker compose up --build        # поднимет gateway, 6 сервисов, 6 PostgreSQL и Redis
+# Веб-интерфейс: http://localhost:3000 · API gateway: http://localhost:8000 (Swagger UI: http://localhost:8000/docs)
+name: eventhub
+
+x-service: &service
+  restart: unless-stopped
+  environment: &service-env
+    ENV: ${ENV:-development}                  # в production сервис откажется стартовать с небезопасным JWT_SECRET
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+    JWT_ISSUER: eventhub-auth
+    REDIS_URL: redis://redis:6379/0
+    HTTP_TIMEOUT_S: "3"
+
+x-postgres: &postgres
+  image: postgres:16-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 3s
+    retries: 15
+
+services:
+  # ------------------------------------------------------------------ веб-интерфейс (UI): nginx отдаёт статику, браузер ходит в gateway
+  frontend:
+    build: {context: ./frontend}
+    image: eventhub/frontend:1.0.0
+    restart: unless-stopped
+    ports: ["${UI_PORT:-3000}:8080"]
+    environment:
+      API_URL: ${PUBLIC_API_URL:-http://localhost:8000}   # адрес gateway с точки зрения браузера пользователя
+    depends_on:
+      gateway: {condition: service_healthy}
+
+  # ------------------------------------------------------------------ API gateway
+  gateway:
+    <<: *service
+    build: {context: ., dockerfile: gateway/Dockerfile}
+    image: eventhub/gateway:1.0.0
+    ports: ["8000:8000"]
+    environment:
+      <<: *service-env
+      RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-300}
+      LOGIN_LIMIT_PER_MIN: ${LOGIN_LIMIT_PER_MIN:-10}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001}
+      AUTH_SERVICE_URL: http://auth-service:8000
+      USER_SERVICE_URL: http://user-service:8000
+      EVENT_SERVICE_URL: http://event-service:8000
+      BOOKING_SERVICE_URL: http://booking-service:8000
+      PAYMENT_SERVICE_URL: http://payment-service:8000
+      NOTIFICATION_SERVICE_URL: http://notification-service:8000
+    depends_on:
+      redis: {condition: service_healthy}
+      auth-service: {condition: service_healthy}
+      user-service: {condition: service_healthy}
+      event-service: {condition: service_healthy}
+      booking-service: {condition: service_healthy}
+      payment-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+
+  # ------------------------------------------------------------------ бизнес-сервисы (каждый со своей БД)
+  auth-service:
+    <<: *service
+    build: {context: ., dockerfile: services/auth-service/Dockerfile}
+    image: eventhub/auth-service:1.0.0
+    ports: ["8001:8000"]          # прямой доступ только для отладки; в «боевой» схеме закрывается
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:-auth-pass}@auth-db:5432/auth
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@eventhub.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+    depends_on:
+      auth-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  user-service:
+    <<: *service
+    build: {context: ., dockerfile: services/user-service/Dockerfile}
+    image: eventhub/user-service:1.0.0
+    ports: ["8002:8000"]          # прямой доступ только для отладки; в «боевой» схеме закрывается
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://user:${USER_DB_PASSWORD:-user-pass}@user-db:5432/user
+    depends_on:
+      user-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  event-service:
+    <<: *service
+    build: {context: ., dockerfile: services/event-service/Dockerfile}
+    image: eventhub/event-service:1.0.0
+    ports: ["8003:8000"]          # прямой доступ только для отладки; в «боевой» схеме закрывается
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://event:${EVENT_DB_PASSWORD:-event-pass}@event-db:5432/event
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    depends_on:
+      event-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  booking-service:
+    <<: *service
+    build: {context: ., dockerfile: services/booking-service/Dockerfile}
+    image: eventhub/booking-service:1.0.0
+    ports: ["8004:8000"]          # прямой доступ только для отладки; в «боевой» схеме закрывается
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://booking:${BOOKING_DB_PASSWORD:-booking-pass}@booking-db:5432/booking
+      BOOKING_PENDING_TTL_S: ${BOOKING_PENDING_TTL_S:-900}
+      EVENT_SERVICE_URL: http://event-service:8000
+    depends_on:
+      booking-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  payment-service:
+    <<: *service
+    build: {context: ., dockerfile: services/payment-service/Dockerfile}
+    image: eventhub/payment-service:1.0.0
+    ports: ["8005:8000"]          # прямой доступ только для отладки; в «боевой» схеме закрывается
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://payment:${PAYMENT_DB_PASSWORD:-payment-pass}@payment-db:5432/payment
+      PAYMENT_MAX_AMOUNT_CENTS: ${PAYMENT_MAX_AMOUNT_CENTS:-500000}
+    depends_on:
+      payment-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  notification-service:
+    <<: *service
+    build: {context: ., dockerfile: services/notification-service/Dockerfile}
+    image: eventhub/notification-service:1.0.0
+    ports: ["8006:8000"]          # прямой доступ только для отладки; в «боевой» схеме закрывается
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://notification:${NOTIFICATION_DB_PASSWORD:-notification-pass}@notification-db:5432/notification
+    depends_on:
+      notification-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  # ------------------------------------------------------------------ базы данных (database-per-service)
+  auth-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:-auth-pass}
+    volumes: ["auth-data:/var/lib/postgresql/data"]
+
+  user-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: user
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:-user-pass}
+    volumes: ["user-data:/var/lib/postgresql/data"]
+
+  event-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: event
+      POSTGRES_USER: event
+      POSTGRES_PASSWORD: ${EVENT_DB_PASSWORD:-event-pass}
+    volumes: ["event-data:/var/lib/postgresql/data"]
+
+  booking-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: booking
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:-booking-pass}
+    volumes: ["booking-data:/var/lib/postgresql/data"]
+
+  payment-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: payment
+      POSTGRES_USER: payment
+      POSTGRES_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment-pass}
+    volumes: ["payment-data:/var/lib/postgresql/data"]
+
+  notification-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: notification
+      POSTGRES_USER: notification
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification-pass}
+    volumes: ["notification-data:/var/lib/postgresql/data"]
+
+  # ------------------------------------------------------------------ брокер сообщений и счётчики rate limit
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]      # AOF: события в потоках переживают перезапуск
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  auth-data:
+  user-data:
+  event-data:
+  booking-data:
+  payment-data:
+  notification-data:
+  redis-data:

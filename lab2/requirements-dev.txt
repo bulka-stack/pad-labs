@@ -1,0 +1,5 @@
+# Для запуска без Docker (scripts/run_local.py) и тестов. Драйвер PostgreSQL здесь не нужен — локально используется SQLite.
+Flask>=3.0,<4
+pydantic>=2.5,<3
+PyJWT>=2.8,<3
+requests>=2.31,<3
