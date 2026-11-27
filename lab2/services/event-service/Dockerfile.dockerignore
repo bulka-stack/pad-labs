@@ -1,0 +1,8 @@
+# Контекст сборки — корень lab2, но в него попадает только то, что нужно event-service:
+*
+!libs/microkit/microkit/
+!libs/microkit/gunicorn.conf.py
+!services/event-service/requirements.txt
+!services/event-service/event_service/
+**/__pycache__
+**/*.pyc
