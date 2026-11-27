@@ -1,0 +1,8 @@
+# Контекст сборки — корень lab2, но в него попадает только то, что нужно user-service:
+*
+!libs/microkit/microkit/
+!libs/microkit/gunicorn.conf.py
+!services/user-service/requirements.txt
+!services/user-service/user_service/
+**/__pycache__
+**/*.pyc

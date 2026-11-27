@@ -1,0 +1,8 @@
+# Контекст сборки — корень lab2, но в него попадает только то, что нужно auth-service:
+*
+!libs/microkit/microkit/
+!libs/microkit/gunicorn.conf.py
+!services/auth-service/requirements.txt
+!services/auth-service/auth_service/
+**/__pycache__
+**/*.pyc
