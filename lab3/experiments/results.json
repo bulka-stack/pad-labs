@@ -1,0 +1,56 @@
+[
+  {
+    "replicas": 1,
+    "bookings": 40,
+    "latency_ms": 100,
+    "create_s": 0.48,
+    "total_s": 4.42,
+    "throughput_per_s": 9.0,
+    "per_replica": [
+      40
+    ],
+    "speedup": 1.0
+  },
+  {
+    "replicas": 2,
+    "bookings": 40,
+    "latency_ms": 100,
+    "create_s": 0.46,
+    "total_s": 2.34,
+    "throughput_per_s": 17.1,
+    "per_replica": [
+      21,
+      19
+    ],
+    "speedup": 1.89
+  },
+  {
+    "replicas": 3,
+    "bookings": 40,
+    "latency_ms": 100,
+    "create_s": 0.49,
+    "total_s": 1.75,
+    "throughput_per_s": 22.8,
+    "per_replica": [
+      14,
+      14,
+      12
+    ],
+    "speedup": 2.53
+  },
+  {
+    "replicas": 4,
+    "bookings": 40,
+    "latency_ms": 100,
+    "create_s": 0.46,
+    "total_s": 1.51,
+    "throughput_per_s": 26.5,
+    "per_replica": [
+      12,
+      11,
+      9,
+      8
+    ],
+    "speedup": 2.93
+  }
+]
