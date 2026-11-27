@@ -1,0 +1,147 @@
+# CD: после успешного push в main (или тега v*) —
+#   build-push   : 8 образов → GitHub Container Registry (ghcr.io/<owner>/eventhub-<сервис>:sha-xxxxxxx, :latest, :<версия>)
+#   deploy-kind  : развёртывание в одноразовом кластере Kubernetes (kind) + сквозной сценарий, масштабирование, восстановление
+#   deploy-minikube : (по желанию) обновление вашего minikube через self-hosted runner на вашем компьютере
+name: CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["lab2/**", "lab3/**", ".github/workflows/cd.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false          # не прерываем идущее развёртывание
+
+permissions:
+  contents: read
+  packages: write                    # публикация образов в ghcr.io
+
+jobs:
+  build-push:
+    name: Образ ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - {name: auth-service,         context: lab2,          file: lab2/services/auth-service/Dockerfile}
+          - {name: user-service,         context: lab2,          file: lab2/services/user-service/Dockerfile}
+          - {name: event-service,        context: lab2,          file: lab2/services/event-service/Dockerfile}
+          - {name: booking-service,      context: lab2,          file: lab2/services/booking-service/Dockerfile}
+          - {name: payment-service,      context: lab2,          file: lab2/services/payment-service/Dockerfile}
+          - {name: notification-service, context: lab2,          file: lab2/services/notification-service/Dockerfile}
+          - {name: gateway,              context: lab2,          file: lab2/gateway/Dockerfile}
+          - {name: frontend,             context: lab2/frontend, file: lab2/frontend/Dockerfile}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Имя образа (в ghcr.io имена только в нижнем регистре)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/eventhub-${{ matrix.name }}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Теги
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+
+      - name: Сборка и публикация (кэш слоёв — в GitHub Actions cache)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      - name: Сканирование уязвимостей (Trivy, отчёт)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy-kind:
+    name: Развёртывание в Kubernetes (kind) + проверки
+    needs: build-push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Кластер kind
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: eventhub
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Образы из ghcr.io → в узлы kind (pull-секрет в кластере не нужен)
+        run: |
+          PREFIX="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/eventhub"
+          echo "PREFIX=$PREFIX" >> "$GITHUB_ENV"
+          SHORT="sha-${GITHUB_SHA::7}"
+          echo "TAG=$SHORT" >> "$GITHUB_ENV"
+          for s in auth-service user-service event-service booking-service payment-service notification-service gateway frontend; do
+            docker pull "$PREFIX-$s:$SHORT"
+            kind load docker-image "$PREFIX-$s:$SHORT" --name eventhub
+          done
+
+      - name: Манифесты → образы этой версии
+        run: ./lab3/scripts/set-images.sh "$PREFIX" "$TAG"
+
+      - name: deploy → API → масштабирование → восстановление
+        run: ./lab3/scripts/ci-kind-e2e.sh
+
+  deploy-minikube:
+    name: Деплой в minikube (self-hosted runner)
+    needs: deploy-kind
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_TO_MINIKUBE == 'true'
+    runs-on: [self-hosted, minikube]
+    environment: minikube              # можно включить ручное подтверждение в Settings → Environments
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Обновить EventHub в minikube
+        shell: powershell
+        run: |
+          $owner = "${{ github.repository_owner }}".ToLower()
+          $short = "${{ github.sha }}".Substring(0, 7)
+          .\lab3\scripts\cd-deploy.ps1 -ImagePrefix "ghcr.io/$owner/eventhub" -Tag "sha-$short"
