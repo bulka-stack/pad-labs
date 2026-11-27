@@ -1,0 +1,8 @@
+# Контекст сборки — корень lab2, но в него попадает только то, что нужно payment-service:
+*
+!libs/microkit/microkit/
+!libs/microkit/gunicorn.conf.py
+!services/payment-service/requirements.txt
+!services/payment-service/payment_service/
+**/__pycache__
+**/*.pyc
