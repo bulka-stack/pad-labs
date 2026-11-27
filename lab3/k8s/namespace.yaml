@@ -1,0 +1,7 @@
+# Все ресурсы EventHub живут в отдельном пространстве имён: их легко посмотреть и удалить одной командой.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eventhub
+  labels:
+    app.kubernetes.io/part-of: eventhub

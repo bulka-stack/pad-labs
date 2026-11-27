@@ -1,0 +1,18 @@
+# Точка входа API. NodePort 30080 — доступ снаружи кластера (minikube service / port-forward).
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: eventhub
+  labels:
+    app: gateway
+    app.kubernetes.io/part-of: eventhub
+spec:
+  type: NodePort
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: 30080

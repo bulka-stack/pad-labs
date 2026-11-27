@@ -1,0 +1,85 @@
+# auth-service — регистрация, вход, выпуск JWT
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: eventhub
+  labels:
+    app: auth-service
+    app.kubernetes.io/name: auth-service
+    app.kubernetes.io/part-of: eventhub
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # обновление без простоя
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+        app.kubernetes.io/name: auth-service
+        app.kubernetes.io/part-of: eventhub
+        app.kubernetes.io/component: backend
+    spec:
+      automountServiceAccountToken: false      # сервисам не нужен доступ к API Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: auth-service
+          image: eventhub/auth-service:1.0.0
+          imagePullPolicy: IfNotPresent    # образ собран локально и загружен в minikube (не из registry)
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:                         # несекретные настройки — из ConfigMap
+            - configMapRef: {name: eventhub-common}
+            - configMapRef: {name: auth-service-config}
+          env:                             # секреты — по одному ключу из Secret
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: eventhub-shared, key: JWT_SECRET}}
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: eventhub-shared, key: REDIS_PASSWORD}}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: auth-db-credentials, key: DATABASE_PASSWORD}}
+            - name: ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: eventhub-admin, key: ADMIN_PASSWORD}}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          startupProbe:                    # пока идёт ожидание БД и миграции — liveness не проверяется
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+            failureThreshold: 40           # до 2 минут на старт
+          livenessProbe:                   # процесс жив? (не проверяет БД: её падение не повод перезапускать сервис)
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:                  # готов принимать трафик? (БД и брокер доступны) — иначе pod убирается из Service
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:                       # дать Service убрать pod из балансировки до остановки
+              exec: {command: ["sleep", "5"]}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true           # писать можно только в /tmp (emptyDir)
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

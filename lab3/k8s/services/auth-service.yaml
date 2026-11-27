@@ -1,0 +1,17 @@
+# Внутренний адрес auth-service в кластере: http://auth-service:8000 (балансирует запросы между всеми готовыми pod'ами).
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: eventhub
+  labels:
+    app: auth-service
+    app.kubernetes.io/part-of: eventhub
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

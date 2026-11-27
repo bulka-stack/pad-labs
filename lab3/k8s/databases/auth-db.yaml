@@ -1,0 +1,95 @@
+# PostgreSQL для auth-service (database-per-service). StatefulSet + PVC: данные переживают перезапуск pod'а.
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-db
+  namespace: eventhub
+  labels:
+    app: auth-db
+    app.kubernetes.io/name: auth-db
+    app.kubernetes.io/part-of: eventhub
+    app.kubernetes.io/component: database
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  clusterIP: None                  # headless: стабильное DNS-имя auth-db для StatefulSet
+  selector:
+    app: auth-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: auth-db
+  namespace: eventhub
+  labels:
+    app: auth-db
+    app.kubernetes.io/name: auth-db
+    app.kubernetes.io/part-of: eventhub
+    app.kubernetes.io/component: database
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  serviceName: auth-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-db
+  template:
+    metadata:
+      labels:
+        app: auth-db
+        app.kubernetes.io/name: auth-db
+        app.kubernetes.io/part-of: eventhub
+        app.kubernetes.io/component: database
+        app.kubernetes.io/version: "1.0.0"
+    spec:
+      automountServiceAccountToken: false
+      # Официальный образ стартует от root только чтобы выставить владельца тома данных, затем сам переключается
+      # на пользователя postgres (su-exec). Так том работает с любым provisioner'ом (в т.ч. hostPath в minikube).
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom: {configMapKeyRef: {name: auth-service-config, key: DATABASE_NAME}}
+            - name: POSTGRES_USER
+              valueFrom: {configMapKeyRef: {name: auth-service-config, key: DATABASE_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: auth-db-credentials, key: DATABASE_PASSWORD}}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

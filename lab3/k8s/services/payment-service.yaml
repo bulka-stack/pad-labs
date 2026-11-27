@@ -1,0 +1,17 @@
+# Внутренний адрес payment-service в кластере: http://payment-service:8000 (балансирует запросы между всеми готовыми pod'ами).
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: eventhub
+  labels:
+    app: payment-service
+    app.kubernetes.io/part-of: eventhub
+spec:
+  type: ClusterIP
+  selector:
+    app: payment-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

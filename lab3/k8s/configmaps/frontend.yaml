@@ -1,0 +1,12 @@
+# Адрес API gateway с точки зрения браузера пользователя (браузер работает вне кластера).
+# При запуске через `kubectl port-forward` (см. README) это http://localhost:8000.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: eventhub
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: eventhub
+data:
+  API_URL: http://localhost:8000

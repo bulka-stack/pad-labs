@@ -1,0 +1,14 @@
+# Настройки notification-service: где его база данных (DATABASE_HOST/NAME/USER) и параметры бизнес-логики.
+# Пароль БД здесь не хранится — он в Secret notification-db-credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notification-service-config
+  namespace: eventhub
+  labels:
+    app: notification-service
+    app.kubernetes.io/part-of: eventhub
+data:
+  DATABASE_HOST: notification-db
+  DATABASE_NAME: notification
+  DATABASE_USER: notification

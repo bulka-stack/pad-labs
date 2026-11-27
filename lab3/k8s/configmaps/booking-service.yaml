@@ -1,0 +1,15 @@
+# Настройки booking-service: где его база данных (DATABASE_HOST/NAME/USER) и параметры бизнес-логики.
+# Пароль БД здесь не хранится — он в Secret booking-db-credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: booking-service-config
+  namespace: eventhub
+  labels:
+    app: booking-service
+    app.kubernetes.io/part-of: eventhub
+data:
+  DATABASE_HOST: booking-db
+  DATABASE_NAME: booking
+  DATABASE_USER: booking
+  BOOKING_PENDING_TTL_S: "900"

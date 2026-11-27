@@ -1,0 +1,22 @@
+# PodDisruptionBudget: при плановых работах на узле (drain) хотя бы один pod gateway и booking-service остаётся в работе.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+  namespace: eventhub
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: booking-service
+  namespace: eventhub
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: booking-service

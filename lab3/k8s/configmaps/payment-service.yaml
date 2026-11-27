@@ -1,0 +1,16 @@
+# Настройки payment-service: где его база данных (DATABASE_HOST/NAME/USER) и параметры бизнес-логики.
+# Пароль БД здесь не хранится — он в Secret payment-db-credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-service-config
+  namespace: eventhub
+  labels:
+    app: payment-service
+    app.kubernetes.io/part-of: eventhub
+data:
+  DATABASE_HOST: payment-db
+  DATABASE_NAME: payment
+  DATABASE_USER: payment
+  PAYMENT_MAX_AMOUNT_CENTS: "500000"
+  PAYMENT_LATENCY_MS: "0"

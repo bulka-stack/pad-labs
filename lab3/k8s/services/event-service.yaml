@@ -1,0 +1,17 @@
+# Внутренний адрес event-service в кластере: http://event-service:8000 (балансирует запросы между всеми готовыми pod'ами).
+apiVersion: v1
+kind: Service
+metadata:
+  name: event-service
+  namespace: eventhub
+  labels:
+    app: event-service
+    app.kubernetes.io/part-of: eventhub
+spec:
+  type: ClusterIP
+  selector:
+    app: event-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

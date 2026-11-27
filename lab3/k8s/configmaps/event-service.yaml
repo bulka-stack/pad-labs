@@ -1,0 +1,15 @@
+# Настройки event-service: где его база данных (DATABASE_HOST/NAME/USER) и параметры бизнес-логики.
+# Пароль БД здесь не хранится — он в Secret event-db-credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: event-service-config
+  namespace: eventhub
+  labels:
+    app: event-service
+    app.kubernetes.io/part-of: eventhub
+data:
+  DATABASE_HOST: event-db
+  DATABASE_NAME: event
+  DATABASE_USER: event
+  SEED_DEMO_DATA: "true"

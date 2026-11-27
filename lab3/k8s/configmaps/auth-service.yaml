@@ -1,0 +1,16 @@
+# Настройки auth-service: где его база данных (DATABASE_HOST/NAME/USER) и параметры бизнес-логики.
+# Пароль БД здесь не хранится — он в Secret auth-db-credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+  namespace: eventhub
+  labels:
+    app: auth-service
+    app.kubernetes.io/part-of: eventhub
+data:
+  DATABASE_HOST: auth-db
+  DATABASE_NAME: auth
+  DATABASE_USER: auth
+  ADMIN_EMAIL: "admin@eventhub.local"
+  PBKDF2_ITERATIONS: "310000"

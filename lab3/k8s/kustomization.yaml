@@ -1,0 +1,65 @@
+# Точка сборки всех манифестов:  kubectl apply -k k8s
+# Kustomize применяет Namespace первым и создаёт Secret'ы из файлов secrets/generated/*.env,
+# которые создаёт скрипт scripts/generate-secrets (в Git этих файлов нет — см. .gitignore).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: eventhub
+resources:
+  - namespace.yaml
+  - configmaps/common.yaml
+  - configmaps/gateway.yaml
+  - configmaps/frontend.yaml
+  - configmaps/auth-service.yaml
+  - configmaps/user-service.yaml
+  - configmaps/event-service.yaml
+  - configmaps/booking-service.yaml
+  - configmaps/payment-service.yaml
+  - configmaps/notification-service.yaml
+  - databases/auth-db.yaml
+  - databases/user-db.yaml
+  - databases/event-db.yaml
+  - databases/booking-db.yaml
+  - databases/payment-db.yaml
+  - databases/notification-db.yaml
+  - redis/redis.yaml
+  - deployments/auth-service.yaml
+  - deployments/user-service.yaml
+  - deployments/event-service.yaml
+  - deployments/booking-service.yaml
+  - deployments/payment-service.yaml
+  - deployments/notification-service.yaml
+  - deployments/gateway.yaml
+  - deployments/frontend.yaml
+  - services/auth-service.yaml
+  - services/user-service.yaml
+  - services/event-service.yaml
+  - services/booking-service.yaml
+  - services/payment-service.yaml
+  - services/notification-service.yaml
+  - services/gateway.yaml
+  - services/frontend.yaml
+  - autoscaling/hpa.yaml
+  - policies/pdb.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true       # стабильные имена Secret'ов (на них ссылаются Deployments и StatefulSets)
+  labels:
+    app.kubernetes.io/part-of: eventhub
+
+secretGenerator:
+  - name: eventhub-shared           # JWT_SECRET, REDIS_PASSWORD — нужны всем сервисам
+    envs: [secrets/generated/shared.env]
+  - name: eventhub-admin            # пароль администратора — только auth-service
+    envs: [secrets/generated/admin.env]
+  - name: auth-db-credentials
+    envs: [secrets/generated/auth-db.env]
+  - name: user-db-credentials
+    envs: [secrets/generated/user-db.env]
+  - name: event-db-credentials
+    envs: [secrets/generated/event-db.env]
+  - name: booking-db-credentials
+    envs: [secrets/generated/booking-db.env]
+  - name: payment-db-credentials
+    envs: [secrets/generated/payment-db.env]
+  - name: notification-db-credentials
+    envs: [secrets/generated/notification-db.env]

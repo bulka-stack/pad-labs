@@ -1,0 +1,14 @@
+# Настройки user-service: где его база данных (DATABASE_HOST/NAME/USER) и параметры бизнес-логики.
+# Пароль БД здесь не хранится — он в Secret user-db-credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: user-service-config
+  namespace: eventhub
+  labels:
+    app: user-service
+    app.kubernetes.io/part-of: eventhub
+data:
+  DATABASE_HOST: user-db
+  DATABASE_NAME: user
+  DATABASE_USER: user

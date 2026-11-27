@@ -1,0 +1,17 @@
+# Внутренний адрес notification-service в кластере: http://notification-service:8000 (балансирует запросы между всеми готовыми pod'ами).
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: eventhub
+  labels:
+    app: notification-service
+    app.kubernetes.io/part-of: eventhub
+spec:
+  type: ClusterIP
+  selector:
+    app: notification-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

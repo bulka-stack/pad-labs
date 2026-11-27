@@ -1,0 +1,14 @@
+# Настройки API gateway: лимиты запросов и разрешённые источники CORS (адрес веб-интерфейса).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+  namespace: eventhub
+  labels:
+    app: gateway
+    app.kubernetes.io/part-of: eventhub
+data:
+  RATE_LIMIT_PER_MIN: "600"
+  LOGIN_LIMIT_PER_MIN: "20"
+  CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+  TRUST_FORWARDED_FOR: "false"

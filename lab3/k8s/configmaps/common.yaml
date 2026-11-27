@@ -1,0 +1,26 @@
+# Общие несекретные настройки для всех сервисов (подключаются через envFrom).
+# Адреса соседей — DNS-имена Kubernetes Service (http://<service>:8000), а не localhost.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eventhub-common
+  namespace: eventhub
+  labels:
+    app.kubernetes.io/part-of: eventhub
+data:
+  ENV: production                 # в production сервис не стартует с небезопасным JWT_SECRET
+  LOG_LEVEL: INFO
+  JWT_ISSUER: eventhub-auth
+  JWT_TTL_S: "3600"
+  HTTP_TIMEOUT_S: "3"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  DATABASE_PORT: "5432"
+  GUNICORN_THREADS: "8"
+  AUTH_SERVICE_URL: http://auth-service:8000
+  USER_SERVICE_URL: http://user-service:8000
+  EVENT_SERVICE_URL: http://event-service:8000
+  BOOKING_SERVICE_URL: http://booking-service:8000
+  PAYMENT_SERVICE_URL: http://payment-service:8000
+  NOTIFICATION_SERVICE_URL: http://notification-service:8000

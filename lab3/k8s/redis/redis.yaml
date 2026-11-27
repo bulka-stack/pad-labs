@@ -1,0 +1,90 @@
+# Redis 7: брокер событий (Redis Streams) и счётчики rate limit.
+# AOF включён — события в потоках переживают перезапуск; вытеснение ключей запрещено (noeviction), иначе потеряются события.
+# Пароль — из Secret eventhub-shared (REDIS_PASSWORD).
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: eventhub
+  labels:
+    app: redis
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: eventhub
+    app.kubernetes.io/component: broker
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  clusterIP: None
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: eventhub
+  labels:
+    app: redis
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: eventhub
+    app.kubernetes.io/component: broker
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+        app.kubernetes.io/name: redis
+        app.kubernetes.io/part-of: eventhub
+        app.kubernetes.io/component: broker
+    spec:
+      automountServiceAccountToken: false
+      # как и у PostgreSQL: entrypoint образа выставляет владельца /data и переключается на пользователя redis
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          args: ["--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--requirepass", "$(REDIS_PASSWORD)"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: eventhub-shared, key: REDIS_PASSWORD}}
+            - name: REDISCLI_AUTH          # redis-cli в пробах берёт пароль отсюда
+              valueFrom: {secretKeyRef: {name: eventhub-shared, key: REDIS_PASSWORD}}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

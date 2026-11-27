@@ -1,0 +1,17 @@
+# Внутренний адрес user-service в кластере: http://user-service:8000 (балансирует запросы между всеми готовыми pod'ами).
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: eventhub
+  labels:
+    app: user-service
+    app.kubernetes.io/part-of: eventhub
+spec:
+  type: ClusterIP
+  selector:
+    app: user-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
