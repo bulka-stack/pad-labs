@@ -1,0 +1,3 @@
+# Метки self-hosted runner'ов (для проверки workflow линтером actionlint)
+self-hosted-runner:
+  labels: [minikube]
