@@ -1,0 +1,8 @@
+# Контекст сборки — корень lab2, но в него попадает только то, что нужно gateway:
+*
+!libs/microkit/microkit/
+!libs/microkit/gunicorn.conf.py
+!gateway/requirements.txt
+!gateway/gateway_app/
+**/__pycache__
+**/*.pyc
