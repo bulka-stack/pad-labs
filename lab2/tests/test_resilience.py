@@ -153,7 +153,9 @@ class PaymentProviderFailureTests(unittest.TestCase):
             self.assertEqual(st.call("GET", f"/api/events/{ev['id']}").json()["available"], 2)
             import time; time.sleep(1.3)
             expire = st.served["booking-service"].app.expire_pending
-            self.assertEqual(expire(), 1)
+            # бронь отменяет либо этот вызов, либо фоновая периодическая задача (она тоже срабатывает каждую секунду) —
+            # важно, что ровно один раз: 0 или 1 здесь, а не 2
+            self.assertIn(expire(), (0, 1))
             done = st.wait_status(tok, bid, "cancelled")
             self.assertEqual(done["cancel_reason"], "payment_timeout")
             wait_until(lambda: st.call("GET", f"/api/events/{ev['id']}").json()["available"] == 4, message="места не вернулись после таймаута брони")
