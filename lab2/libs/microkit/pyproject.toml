@@ -1,0 +1,9 @@
+[project]
+name = "microkit"
+version = "1.0.0"
+description = "Общий каркас микросервисов EventHub"
+requires-python = ">=3.10"
+dependencies = ["Flask>=3.0", "pydantic>=2.5", "PyJWT>=2.8", "requests>=2.31"]
+
+[tool.setuptools]
+packages = ["microkit"]
