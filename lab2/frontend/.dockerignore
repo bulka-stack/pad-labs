@@ -1,0 +1,4 @@
+*
+!public/
+!nginx.conf
+!40-app-config.sh

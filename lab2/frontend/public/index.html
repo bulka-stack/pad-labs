@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EventHub — билеты на мероприятия</title>
+  <meta name="description" content="Клиент и админ-панель микросервисной системы EventHub">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M16 6l8 10-8 10-8-10z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main class="container" id="view" aria-live="polite"></main>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <footer class="footer"><span>EventHub · микросервисная система: gateway + 6 сервисов</span>
+    <a href="#" id="api-docs" target="_blank" rel="noopener">Swagger API</a></footer>
+  <noscript>Для работы приложения нужен JavaScript.</noscript>
+  <script type="module" src="js/main.js"></script>
+  <script>document.getElementById('api-docs').href = (window.APP_CONFIG.API_URL || '').replace(/\/$/, '') + '/docs';</script>
+</body>
+</html>
