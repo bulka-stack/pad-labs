@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.env
+lab2/data/
+lab3/k8s/secrets/generated/
+*.zip
+run-log*.txt
